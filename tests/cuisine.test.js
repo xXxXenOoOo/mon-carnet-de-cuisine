@@ -33,3 +33,7 @@ test('Reprise des achats antérieurs et stock indépendant',()=>{
   assert.equal(s.manual[0].bought,true);assert.equal(s.manual[0].note,'1 pièce');
   assert.equal(s.stock.length,0);assert.deepEqual(s.pantry.map(p=>p.name),['Sel','Poivre']);
 });
+test('La préférence végétarienne retient les plats relus du catalogue',()=>{
+  const s=C.initial();s.options.diet='Végétarien';
+  assert.deepEqual(C.rank(recipes,s,{n:2},[],[]).sort(),['003','006']);
+});

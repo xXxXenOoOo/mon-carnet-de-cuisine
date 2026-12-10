@@ -15,8 +15,11 @@ def run():
     Thread(target=server.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{server.server_port}/'
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--no-proxy-server'])
+        engine = environ.get('CUISINE_ENGINE','chromium')
+        browser = (pw.webkit.launch() if engine=='webkit' else
+                   pw.chromium.launch(executable_path=environ.get('CHROMIUM_PATH'),args=['--no-proxy-server']))
         ctx = browser.new_context(viewport={'width':360,'height':800},is_mobile=True,has_touch=True)
+        ctx.route('https://**/*',lambda route: route.abort())
         page = ctx.new_page()
         errors = []
         page.on('pageerror',lambda e: errors.append(str(e)))
@@ -34,6 +37,7 @@ def run():
         assert page.locator('[data-portions]').input_value()=='3'
         page.locator('[data-buy]:enabled').first.check()
         page.reload(wait_until='domcontentloaded')
+        page.locator('[data-open]').first.wait_for()
         nav('shopping')
         assert page.locator('[data-buy]:enabled:checked').count()==1
         page.locator('#hideHome').check()
