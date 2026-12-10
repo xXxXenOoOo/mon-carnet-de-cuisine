@@ -74,6 +74,13 @@ begin
   return version;
 end $$;
 
+create function public.cuisine_foyers() returns table(id uuid,nom text,proprietaire boolean)
+language sql stable security definer set search_path='' as $$
+ select f.id,f.nom,m.proprietaire from cuisine_private.foyer f join cuisine_private.membre m on m.foyer=f.id
+ where m.personne=auth.uid() order by f.nom,f.id
+$$;
+revoke all on function public.cuisine_foyers() from public,anon;
+grant execute on function public.cuisine_foyers() to authenticated;
 revoke all on function public.cuisine_creer(text),public.cuisine_inviter(uuid),public.cuisine_rejoindre(uuid),
   public.cuisine_lire(uuid),public.cuisine_enregistrer(uuid,bigint,jsonb) from public,anon;
 grant execute on function public.cuisine_creer(text),public.cuisine_inviter(uuid),public.cuisine_rejoindre(uuid),

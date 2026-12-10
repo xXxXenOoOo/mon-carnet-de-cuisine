@@ -7,3 +7,5 @@ main form{display:flex;align-items:end;gap:.8rem;flex-wrap:wrap;margin:.6rem 0}
 .v-field :is(input,select),.v-count,dialog textarea{background:white;border:1px solid var(--line);border-radius:6px;padding:.55rem;color:var(--ink);font:1rem system-ui;min-width:0;max-width:100%;width:100%}
 .v-count{width:4.7rem}.v-row,.v-actions,.v-item{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}.v-row{border-top:1px solid var(--soft);padding:.6rem 0}.v-row>span,.v-item{flex:1 1 13rem;min-width:0;overflow-wrap:anywhere}.v-item input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--olive)}.v-item small{display:block;color:var(--olive);font: .85rem system-ui}.v-actions{margin:.75rem 0}.v-actions label{font: .92rem system-ui}
 dialog textarea{min-height:12rem}main select:focus-visible,summary:focus-visible{outline:3px solid #b88636}
+
+[hidden]{display:none!important} #family-tools{padding:.65rem;background:var(--soft)} main pre{overflow:auto;max-height:14rem}

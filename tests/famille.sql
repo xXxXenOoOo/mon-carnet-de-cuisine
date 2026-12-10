@@ -20,7 +20,9 @@ begin
  assert not exists(select from public.cuisine_lire(a));
  begin perform public.cuisine_enregistrer(a,0,'{}');raise exception 'Écriture étrangère acceptée';exception when insufficient_privilege then null;end;
  begin perform public.cuisine_inviter(a);raise exception 'Invitation étrangère acceptée';exception when insufficient_privilege then null;end;
+ assert (select count(*)=1 from public.cuisine_foyers());
  assert public.cuisine_rejoindre(code)=a;
+ assert (select count(*)=2 from public.cuisine_foyers());
  assert public.cuisine_enregistrer(a,0,'{"menus":[]}')=1;
  begin perform public.cuisine_enregistrer(a,0,'{}');raise exception 'Conflit ignoré';exception when serialization_failure then null;end;
  begin perform public.cuisine_inviter(a);raise exception 'Invitation par membre acceptée';exception when insufficient_privilege then null;end;

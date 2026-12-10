@@ -31,3 +31,4 @@ jobs:
       - run: python tests/mobile.py
         env:
           CUISINE_ENGINE: webkit
+      - run: python tests/famille_mobile.py

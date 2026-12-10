@@ -1,7 +1,7 @@
 'use strict';
 const prefix='carnet-cuisine:'+self.registration.scope+':';
-const cacheName=prefix+'v2.1';
-const shell=['index.html','app.js','cuisine-core.js','cuisine-ui.js','cuisine.css','recipes.json','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-180.png'];
+const cacheName=prefix+'v2.2';
+const shell=['index.html','app.js','cuisine-core.js','cuisine-ui.js','famille/config.js','famille/client.js','cuisine.css','recipes.json','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-180.png'];
 const shellUrls=new Set(shell.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})))));

@@ -32,9 +32,10 @@ def run():
         nav('favorites')
         assert page.locator('[data-open]').count()==1
         page.locator('[data-open="051"]').click()
+        expected=int(page.locator('.portion output').inner_text())+1
         page.locator('#plus').click()
         page.locator('#add').click()
-        assert page.locator('[data-portions]').input_value()=='3'
+        assert page.locator('[data-portions]').input_value()==str(expected)
         page.locator('[data-buy]:enabled').first.check()
         page.reload(wait_until='domcontentloaded')
         page.locator('[data-open]').first.wait_for()

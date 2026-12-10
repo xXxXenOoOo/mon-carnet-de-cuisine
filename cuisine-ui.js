@@ -15,6 +15,7 @@ const Kitchen = (() => {
   const num=(v,min,max,step=1)=>`<input type="number" value="${esc(v)}" min="${min}" max="${max}" step="${step}" required>`;
   const str=(v='',required=true)=>`<input maxlength="160" value="${esc(v)}" ${required?'required':''}>`;
   function persist() {
+    if(Family.active()){Family.changed();return true;}
     try {
       const currentValue=localStorage.getItem(key);
       if(currentValue!==snapshot) {
@@ -26,7 +27,7 @@ const Kitchen = (() => {
     } catch {alert('Sauvegarde locale indisponible. Garde cette page ouverte et exporte tes courses.');return false;}
   }
   window.addEventListener('storage',e=>{
-    if(e.key!==key && e.key!==null) return;
+    if(Family.active() || (e.key!==key && e.key!==null)) return;
     snapshot=localStorage.getItem(key);state=snapshot?JSON.parse(snapshot):C.initial(shopping);render();
   });
   function addRecipe(id,n) {state.selected[id]=n;persist();nav('shopping');}
@@ -72,7 +73,7 @@ const Kitchen = (() => {
       return list?`<section class="v-panel"><h3>${esc(aisle)}</h3>${list}</section>`:'';
     }).join('');
     const selection=Object.entries(state.selected).map(([id,n])=>
-      `<div class="v-row"><label class="v-item">${esc(title(id))}<input class="v-count" type="number" aria-label="Portions" min="1" max="30" value="${n}" data-portions="${esc(id)}"></label>${btn('drop','Retirer',recipes.findIndex(r=>r.id===id))}</div>`).join('');
+      `<div class="v-row"><label class="v-item">${esc(title(id))}<input class="v-count" type="number" aria-label="Portions" min="1" max="30" value="${esc(n)}" data-portions="${esc(id)}"></label>${btn('drop','Retirer',recipes.findIndex(r=>r.id===id))}</div>`).join('');
     return `<h2>Mes courses</h2><details class="v-panel" ${!rows.length?'open':''}><summary>Recettes et portions (${Object.keys(state.selected).length})</summary>
       ${selection}<form data-form="recipe">${field('id','Ajouter une recette','<select>'+recipeOptions('')+'</select>')}${field('n','Personnes',num(2,1,30))}<button class="btn">Ajouter</button></form></details>
       ${state.fromMenu.length?`<p>${state.fromMenu.length} repas du menu inclus. ${btn('menus','Ajuster les portions dans Menus')} ${btn('detach','Retirer les repas')}</p>`:''}
@@ -119,9 +120,9 @@ const Kitchen = (() => {
       <button class="btn primary">Proposer les menus</button></form>
       <details class="v-panel"><summary>Mes estimations de coût par personne</summary><p class="muted">Avec un budget, seules les recettes chiffrées par toi peuvent être proposées.</p>
       <form data-form="cost">${field('id','Recette','<select>'+recipes.map(r=>opt(r.id,r.title+(state.costs[r.id]?' · '+compact(state.costs[r.id])+' €':''))).join('')+'</select>')}${field('cost','Estimation en euros',num(3,.01,999,.01))}<button class="btn">Enregistrer</button></form></details>
-      ${state.slots.map((s,j)=>`<section class="v-panel"><h3>Jour ${s.day} · ${s.meal}</h3>
+      ${state.slots.map((s,j)=>`<section class="v-panel"><h3>Jour ${esc(s.day)} · ${esc(s.meal)}</h3>
         ${s.id?`<strong>${esc(title(s.id))}</strong>`:'Aucune proposition compatible'}
-        <div class="v-actions"><label>Personnes <input class="v-count" type="number" min="1" max="30" value="${s.n}" data-slot-n="${j}"></label>
+        <div class="v-actions"><label>Personnes <input class="v-count" type="number" min="1" max="30" value="${esc(s.n)}" data-slot-n="${j}"></label>
         <label><input type="checkbox" data-lock="${j}" ${s.lock?'checked':''} ${!s.id?'disabled':''}> Verrouiller</label>
         ${s.lock?'':btn('replace','Remplacer',j)}</div>
         <details><summary>Imposer une recette</summary><form data-form="force" data-index="${j}">${field('id','Recette','<select>'+recipeOptions(s.id)+'</select>')}<button class="btn">Choisir et verrouiller</button></form></details></section>`).join('')}
@@ -227,7 +228,23 @@ const Kitchen = (() => {
     }
     persist();render();
   });
-  return {addRecipe,show(v){main.innerHTML=({shopping:cart,menus,house}[v])();}};
+  function valid(s) {
+    if(!s || typeof s!=='object')return false;
+    const initial=C.initial();
+    if(!Object.entries(initial).every(([k,v])=>s[k]!=null && typeof s[k]===typeof v && Array.isArray(s[k])===Array.isArray(v)))return false;
+    const portion=n=>Number.isInteger(n)&&n>=1&&n<=30;
+    const item=r=>r && typeof r.name==='string' && typeof r.aisle==='string';
+    return Object.values(s.selected).every(portion) && s.fromMenu.every(r=>r&&typeof r.id==='string'&&portion(r.n)) &&
+      s.slots.every(r=>r&&typeof r.id==='string'&&portion(r.n)&&Number.isInteger(r.day)&&['Déjeuner','Dîner'].includes(r.meal)) &&
+      s.pantry.every(p=>p&&typeof p.name==='string'&&typeof p.available==='boolean') &&
+      s.packs.every(p=>p&&typeof p.name==='string'&&Array.isArray(p.sizes)&&p.sizes.length>0&&p.sizes.length<=20&&p.sizes.every(n=>Number.isInteger(n)&&n>0&&n<=100000)) &&
+      s.manual.every(item)&&Object.values(s.edits).every(item)&&s.stock.every(p=>p&&typeof p.name==='string')&&
+      [3,5,7].includes(s.options.days)&&portion(s.options.people)&&Object.values(s.costs).every(n=>Number.isFinite(n)&&n>=0);
+  }
+  return {addRecipe,valid,data:()=>state,load(s){state=s;},restoreLocal(){
+    try {snapshot=localStorage.getItem(key);state=snapshot?JSON.parse(snapshot):C.initial(shopping);}
+    catch {state=C.initial(shopping);}
+  },show(v){main.innerHTML=({shopping:cart,menus,house}[v])();}};
 })();
 if('serviceWorker' in navigator) window.addEventListener('load',()=>{
   navigator.serviceWorker.register('./sw.js').catch(()=>console.warn('Mode hors connexion indisponible.'));
