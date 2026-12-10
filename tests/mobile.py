@@ -79,11 +79,17 @@ def run():
         assert 'Moutarde' in page.locator('main').inner_text()
         page.evaluate('navigator.serviceWorker.ready')
         page.wait_for_function('!!navigator.serviceWorker.controller')
-        ctx.set_offline(True)
-        page.reload(wait_until='domcontentloaded')
+        # Stop the origin itself. WebKit's protocol-level offline switch can abort
+        # navigations before a service worker gets the fetch event.
+        server.shutdown()
+        server.server_close()
+        assert page.evaluate("fetch('/offline-probe', {cache:'no-store'}).then(()=>false,()=>true)")
+        page = ctx.new_page()
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.goto(url,wait_until='domcontentloaded')
         page.locator('[data-open="051"]').wait_for()
         nav('menus')
-        assert first.is_checked()
+        assert page.locator('[data-lock]').first.is_checked()
         assert not errors, errors
         print('OK : carnet, favoris, panier, édition, export, maison, menus, persistance, hors connexion à 360 px')
         browser.close()

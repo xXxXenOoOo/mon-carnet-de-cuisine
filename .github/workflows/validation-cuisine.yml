@@ -31,4 +31,6 @@ jobs:
       - run: python tests/mobile.py
         env:
           CUISINE_ENGINE: webkit
-      - run: python tests/famille_mobile.py
+      - name: Vérifier les espaces familiaux
+        if: ${{ !cancelled() }}
+        run: python tests/famille_mobile.py
