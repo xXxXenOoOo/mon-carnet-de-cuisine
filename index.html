@@ -81,6 +81,19 @@ body[data-view="recipe"] .hero p,body[data-view="shopping"] .hero p{font-size:15
 @media print{.recipe-figure{display:none}}
 @media(prefers-reduced-motion:reduce){.hero-photo{transition:none}}
 @media print{@page{size:A4;margin:9mm}header,nav,footer,.topline,.portion .btn,.portion button,.no-print{display:none!important}body,main,.recipe{background:white;padding:0;margin:0;max-width:none;border:0;box-shadow:none}.recipe{font-size:10pt}.recipe h2{font-size:18pt}.columns{grid-template-columns:1fr 1.25fr;gap:16px}.ingredient{padding:3px 0;font-size:9pt;break-inside:avoid}.thumb{width:23px;height:23px;flex-basis:23px}.quantity{font-size:9pt}.section h3{font-size:13pt;margin:10px 0 5px}.equipment,.note,.steps li{font-size:9pt}.steps li{padding-bottom:5px}.meta,.portion{padding:5px;margin:6px 0;font-size:9pt}.small{font-size:8pt}}
+/* Partage Android : boîte de réception locale */
+body[data-view="imports"] .hero{height:160px}
+body[data-view="imports"] .hero-inner{justify-content:center;padding:15px 25px}
+body[data-view="imports"] .hero-feature,body[data-view="imports"] .hero .brand{display:none}
+body[data-view="imports"] .hero h1{font-size:29px}
+body[data-view="imports"] .hero p{font-size:15px}
+.import-form{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.import-form .search{flex:1;min-width:210px}
+.import-card{border:1px solid var(--line);border-radius:11px;background:var(--white);padding:16px;margin:10px 0;overflow-wrap:anywhere}
+.import-card-title{font:600 16px/1.5 system-ui;color:var(--ink);margin:3px 0 6px}
+.import-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.import-alert{border-left:4px solid var(--olive);padding:11px 14px;background:var(--soft);font:14px/1.5 system-ui}
+@media(max-width:650px){body[data-view="imports"] .hero{height:138px}body[data-view="imports"] .hero-inner{padding:11px 17px}body[data-view="imports"] .hero h1{font-size:25px}body[data-view="imports"] .hero-photo{top:12px;width:100%;height:112px;opacity:.28}body[data-view="imports"] .hero::before{background:linear-gradient(90deg,rgba(36,26,23,.94),rgba(36,26,23,.76))}}
 </style>
 </head>
 <body>
@@ -108,7 +121,7 @@ body[data-view="recipe"] .hero p,body[data-view="shopping"] .hero p{font-size:15
   </div>
   <div class="hero-photo-credit" id="hero-photo-credit" hidden>Photo d’illustration : <a id="hero-credit-link" target="_blank" rel="noopener noreferrer"></a></div>
 </div>
-<nav aria-label="Navigation"><button data-view="home" class="active">Sommaire</button><button data-view="favorites">★ Favoris</button><button data-view="shopping">Courses</button><a class="btn primary" href="https://tally.so/r/Qo7XE7" target="_blank" rel="noopener noreferrer" aria-label="Proposer une recette (ouvre le formulaire dans un nouvel onglet)">＋ Proposer une recette</a></nav>
+<nav aria-label="Navigation"><button data-view="home" class="active">Sommaire</button><button data-view="favorites">★ Favoris</button><button data-view="shopping">Courses</button><button data-view="imports">📥 À importer</button><a class="btn primary" href="https://tally.so/r/Qo7XE7" target="_blank" rel="noopener noreferrer" aria-label="Proposer une recette (ouvre le formulaire dans un nouvel onglet)">＋ Proposer une recette</a></nav>
 </header>
 <main id="main" aria-live="polite"><p class="empty">Chargement du carnet…</p></main><footer>Mon Carnet de Cuisine · Les recettes de la maison</footer>
 <script src="./app.js" defer></script>
