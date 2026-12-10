@@ -25,6 +25,107 @@ function amount(i,n,b=2){
 function fav(id){return favorites.includes(id)}
 function toggleFav(id){favorites=fav(id)?favorites.filter(x=>x!==id):[...favorites,id];save('carnet-favorites-v1',favorites);render();pickSuggestions();playSuggestions()}
 
+
+/* Reception de liens depuis le menu Partager Android. Stockage local uniquement. */
+const importStorageKey='carnet-imports-v1';
+let importInbox=read(importStorageKey,[]);
+if(!Array.isArray(importInbox))importInbox=[];
+importInbox=importInbox.filter(x=>x&&typeof x.url==='string'&&typeof x.savedAt==='string');
+let importFlash='';
+function normalizeImportLink(input){
+ const text=String(input||'');
+ const candidates=text.match(/https?:\/\/[^\s<>"']+/gi)||[];
+ for(let candidate of candidates){
+  candidate=candidate.replace(/[),;.!]+$/g,'');
+  try{
+   const url=new URL(candidate);
+   if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)continue;
+   url.protocol='https:';
+   url.hash='';
+   for(const name of [...url.searchParams.keys()]){
+    if(/^(utm_|fbclid$|igsh$|igshid$|avpt$|si$|feature$|share_id$|share_link_id$)/i.test(name))url.searchParams.delete(name);
+   }
+   if(/(^|\.)instagram\.com$/i.test(url.hostname)){
+    url.hostname='www.instagram.com';
+    url.search='';
+    url.pathname=url.pathname.replace(/\/+$/,'')+'/';
+   }
+   if(url.href.length>2048)continue;
+   return url.href;
+  }catch(e){/* lien non reconnu */}
+ }
+ return '';
+}
+function persistImports(next){
+ try{
+  localStorage.setItem(importStorageKey,JSON.stringify(next));
+  importInbox=next;
+  return true;
+ }catch(e){return false}
+}
+function saveImportLink(raw,title){
+ const url=normalizeImportLink(raw);
+ if(!url)return 'Aucun lien valide trouvé. Colle une adresse web commençant par https://.';
+ const known=recipes.find(r=>normalizeImportLink(r.source&&r.source.url)===url);
+ if(known)return 'Cette recette est déjà dans le carnet : nº '+known.id+'.';
+ if(importInbox.some(x=>x.url===url))return 'Ce lien est déjà dans ta liste.';
+ const next=[{url:url,title:String(title||'').trim().slice(0,120),savedAt:new Date().toISOString()},...importInbox].slice(0,500);
+ if(!persistImports(next))return 'Impossible de sauvegarder sur cet appareil. Vérifie le stockage du navigateur.';
+ return 'Lien enregistré dans « À importer ».';
+}
+function receiveAndroidShare(){
+ const query=new URLSearchParams(location.search);
+ if(query.get('partage')!=='1')return false;
+ const raw=[query.get('url'),query.get('text'),query.get('title')].filter(Boolean).join('\n');
+ importFlash=saveImportLink(raw,query.get('title')||'');
+ history.replaceState(null,'',location.pathname+'#a-importer');
+ view='imports';
+ return true;
+}
+function importPage(){
+ const existing=new Map(recipes.map(r=>[normalizeImportLink(r.source&&r.source.url),r]));
+ const rows=importInbox.map((item,index)=>{
+  const found=existing.get(item.url);
+  const title=item.title||('Lien '+(importInbox.length-index));
+  const date=new Date(item.savedAt);
+  const dateText=Number.isNaN(date.getTime())?'Date inconnue':date.toLocaleDateString('fr-FR');
+  return '<article class="import-card"><div class="eyebrow">'+esc((new URL(item.url)).hostname)+' · '+esc(dateText)+'</div><p class="import-card-title">'+esc(title)+'</p><div class="small">'+esc(item.url)+'</div>'
+   +(found?'<p class="muted">Déjà au carnet : recette nº '+esc(found.id)+'</p>':'<p class="muted">En attente de traitement : pas encore ajoutée au carnet.</p>')
+   +'<div class="import-card-actions"><a class="btn" href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">Ouvrir la vidéo</a><button type="button" class="btn" data-import-copy="'+index+'">Copier</button><button type="button" class="btn" data-import-remove="'+index+'">Retirer</button></div></article>';
+ }).join('');
+ main.innerHTML='<div class="eyebrow">Recettes à collecter</div><h2>À importer ('+importInbox.length+')</h2>'
+  +'<p class="muted">Partage une publication Instagram directement vers « Mon Carnet de Cuisine », ou colle un lien ci-dessous.</p>'
+  +(importFlash?'<p class="import-alert" role="status">'+esc(importFlash)+'</p>':'')
+  +'<form id="import-form" class="import-form"><input class="search" type="url" id="import-input" placeholder="https://www.instagram.com/reel/…" aria-label="Lien de recette" required><button type="submit" class="btn primary">Ajouter le lien</button></form>'
+  +'<p class="small"><strong>Important :</strong> les liens sont enregistrés uniquement sur cet appareil. Ils ne sont pas encore synchronisés avec GitHub et seront perdus si les données du navigateur sont effacées.</p>'
+  +(importInbox.length?'<p><button class="btn" id="import-copy-all" type="button">Copier tous les liens ('+importInbox.length+')</button></p>'+rows:'<p class="empty">Aucun lien en attente. Tu peux commencer par une vidéo Instagram.</p>');
+ main.querySelector('#import-form').onsubmit=e=>{
+  e.preventDefault();
+  const field=main.querySelector('#import-input');
+  importFlash=saveImportLink(field.value,'');
+  importPage();
+ };
+ main.querySelectorAll('[data-import-remove]').forEach(button=>button.onclick=()=>{
+  const idx=Number(button.dataset.importRemove);
+  if(!Number.isInteger(idx)||!importInbox[idx])return;
+  importFlash=persistImports(importInbox.filter((_,i)=>i!==idx))?'Lien retiré de cette liste.':'Impossible de modifier la liste.';
+  importPage();
+ });
+ async function copyLinks(links){
+  try{
+   if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(links);importFlash='Lien(s) copié(s). Tu peux les coller dans notre conversation.';}
+   else{prompt('Copie ces liens',links);importFlash='Liste prête à copier.';}
+  }catch(e){prompt('Copie ces liens',links);importFlash='Liste prête à copier.';}
+  importPage();
+ }
+ main.querySelectorAll('[data-import-copy]').forEach(button=>button.onclick=()=>{
+  const item=importInbox[Number(button.dataset.importCopy)];
+  if(item)copyLinks(item.url);
+ });
+ const allButton=main.querySelector('#import-copy-all');
+ if(allButton)allButton.onclick=()=>copyLinks(importInbox.map(x=>x.url).join('\n'));
+}
+
 let selected=[],selectedIndex=0,heroTicker=null,photoSerial=0,seenRecipes=read('carnet-visites-v1',[]);
 if(!Array.isArray(seenRecipes))seenRecipes=[];
 const banner=document.getElementById('recipe-hero'),bannerPhoto=document.getElementById('hero-photo');
@@ -103,7 +204,7 @@ let touchStart=null;
 banner.addEventListener('touchstart',e=>{touchStart=e.touches[0]?.clientX??null},{passive:true});
 banner.addEventListener('touchend',e=>{if(touchStart===null)return;const d=(e.changedTouches[0]?.clientX??touchStart)-touchStart;touchStart=null;if(Math.abs(d)>50)changeSuggestion(d<0?1:-1)},{passive:true});
 
-function nav(v){view=v;current=null;history.replaceState(null,'',location.pathname+location.search);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));render();pickSuggestions();playSuggestions();window.scrollTo(0,0)}
+function nav(v){view=v;current=null;history.replaceState(null,'',location.pathname+(v==='imports'?'#a-importer':''));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));render();pickSuggestions();if(v==='imports')pauseSuggestions();else playSuggestions();window.scrollTo(0,0)}
 function openRecipe(id){const r=recipes.find(x=>String(x.id)===String(id));if(!r)return;current=r;view='recipe';portions=r.base||2;seenRecipes=[r.id,...seenRecipes.filter(x=>x!==r.id)].slice(0,12);save('carnet-visites-v1',seenRecipes);setBannerImage(r);pauseSuggestions();history.replaceState(null,'','#recette='+encodeURIComponent(r.id));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));render();window.scrollTo(0,0)}
 function bind(sel,fn){main.querySelectorAll(sel).forEach(el=>el.addEventListener('click',()=>fn(el)))}
 
@@ -141,7 +242,8 @@ main.querySelector('#back').onclick=()=>nav('home');main.querySelector('#favorit
 main.querySelector('#share').onclick=async()=>{const link=new URL(location.href);link.hash='recette='+encodeURIComponent(r.id);try{if(navigator.share){await navigator.share({title:r.title,url:link.href})}else if(navigator.clipboard){await navigator.clipboard.writeText(link.href);main.querySelector('#share').textContent='Lien copié'}else{prompt('Lien de la recette',link.href)}}catch(e){if(e.name!=='AbortError')prompt('Lien de la recette',link.href)}};
 }
 function shop(){const groups=[...new Set(shopping.map(i=>i.recipeId))];main.innerHTML='<h2>Ma liste de courses</h2><p class="muted">Enregistrée sur cet appareil. Pour modifier les quantités, ajoute de nouveau la recette avec les bonnes portions.</p>'+(!shopping.length?'<p class="empty">Ajoute les ingrédients depuis une fiche recette.</p>':groups.map(id=>{const items=shopping.filter(i=>i.recipeId===id);return '<section class="section"><div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1">'+esc(items[0].recipe)+'</h3><button class="btn" data-remove="'+esc(id)+'">Retirer</button></div>'+items.map(i=>'<label class="check"><input type="checkbox" data-check="'+esc(i.key)+'" '+(i.checked?'checked':'')+'><span style="flex:1">'+esc(i.name)+'</span><strong>'+esc(i.qty)+'</strong></label>').join('')+'</section>'}).join('')+'<p><button class="btn" id="clear">Vider la liste</button></p>');main.querySelectorAll('[data-check]').forEach(e=>e.onchange=()=>{const i=shopping.find(x=>x.key===e.dataset.check);if(i)i.checked=e.checked;save('carnet-shopping-v1',shopping)});bind('[data-remove]',e=>{shopping=shopping.filter(x=>x.recipeId!==e.dataset.remove);save('carnet-shopping-v1',shopping);shop()});const clear=main.querySelector('#clear');if(clear)clear.onclick=()=>{if(confirm('Vider la liste de courses ?')){shopping=[];save('carnet-shopping-v1',shopping);shop()}}}
-function render(){document.body.dataset.view=view;if(view==='recipe')recipe();else if(view==='shopping')shop();else cards()}
+function render(){document.body.dataset.view=view;if(view==='recipe')recipe();else if(view==='shopping')shop();else if(view==='imports')importPage();else cards()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{category='Toutes';query='';nav(b.dataset.view)});
-window.addEventListener('hashchange',()=>{const id=new URLSearchParams(location.hash.slice(1)).get('recette');if(id)openRecipe(id);else nav('home')});
-fetch('./recipes.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Recettes indisponibles');return r.json()}).then(data=>{if(!Array.isArray(data))throw Error('Données invalides');recipes=data;pickSuggestions();const id=new URLSearchParams(location.hash.slice(1)).get('recette');if(id&&recipes.some(r=>r.id===id))openRecipe(id);else{render();playSuggestions()}}).catch(()=>{main.innerHTML='<p class="error">Le carnet ne peut pas charger les recettes. Réessaie en actualisant la page.</p>'});
+window.addEventListener('hashchange',()=>{const id=new URLSearchParams(location.hash.slice(1)).get('recette');if(id)openRecipe(id);else if(location.hash==='#a-importer')nav('imports');else nav('home')});
+receiveAndroidShare();
+fetch('./recipes.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Recettes indisponibles');return r.json()}).then(data=>{if(!Array.isArray(data))throw Error('Données invalides');recipes=data;pickSuggestions();const id=new URLSearchParams(location.hash.slice(1)).get('recette');if(view==='imports'||location.hash==='#a-importer'){view='imports';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view==='imports'));render();pauseSuggestions()}else if(id&&recipes.some(r=>r.id===id))openRecipe(id);else{render();playSuggestions()}}).catch(()=>{if(view==='imports'||location.hash==='#a-importer'){view='imports';importPage()}else main.innerHTML='<p class="error">Le carnet ne peut pas charger les recettes. Réessaie en actualisant la page.</p>'});
